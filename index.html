@@ -1470,8 +1470,39 @@ footer {
   background: rgba(201,168,76,.3);
 }
 @media (max-width: 767px) {
-  .cgallery-stage { height: 380px; perspective: 1200px; }
-  .cgallery-card { width: 200px; height: 280px; margin-left: -100px; margin-top: -140px; border-radius: 12px; }
+  .cgallery-stage {
+    height: 300px;
+    perspective: none;
+    overflow-x: scroll;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+  }
+  .cgallery-rotor {
+    display: flex;
+    position: relative;
+    inset: auto;
+    width: max-content;
+    height: 100%;
+    gap: 14px;
+    padding: 0 calc(50vw - 110px);
+    align-items: center;
+    transform: none !important;
+    transform-style: flat;
+  }
+  .cgallery-card {
+    position: relative;
+    left: auto; top: auto;
+    margin: 0;
+    flex-shrink: 0;
+    width: 220px;
+    height: 280px;
+    scroll-snap-align: center;
+    opacity: 1 !important;
+    transform: none !important;
+    border-radius: 14px;
+  }
 }
 </style>
 </head>
@@ -2355,12 +2386,12 @@ if (servicosVideo && soundBtn) {
   const count   = cards.length;
   const angleStep = 360 / count;
 
-  // Radius adapts to viewport
-  function getRadius() {
-    return window.innerWidth < 768 ? 320 : 500;
-  }
+  function isMobile() { return window.innerWidth < 768; }
+
+  function getRadius() { return 500; }
 
   function positionCards() {
+    if (isMobile()) return;
     const r = getRadius();
     cards.forEach((card, i) => {
       card.style.transform = `rotateY(${i * angleStep}deg) translateZ(${r}px)`;
@@ -2397,6 +2428,7 @@ if (servicosVideo && soundBtn) {
   });
 
   stage.addEventListener('pointerdown', e => {
+    if (isMobile()) return;
     e.preventDefault();
     isDragging   = true;
     dragStartX   = e.clientX;
@@ -2404,7 +2436,7 @@ if (servicosVideo && soundBtn) {
     stage.setPointerCapture(e.pointerId);
   });
   stage.addEventListener('pointermove', e => {
-    if (!isDragging) return;
+    if (isMobile() || !isDragging) return;
     const dx = e.clientX - dragStartX;
     rotation = dragStartRot - dx * 0.35;
   });
@@ -2413,19 +2445,16 @@ if (servicosVideo && soundBtn) {
 
   // Auto-rotation + opacity update loop
   function tick() {
-    if (!isDragging && !isScrolling) {
-      rotation += autoSpeed;
+    if (!isMobile()) {
+      if (!isDragging && !isScrolling) rotation += autoSpeed;
+      rotor.style.transform = `rotateY(${rotation}deg)`;
+      cards.forEach((card, i) => {
+        const cardAngle  = i * angleStep;
+        const facing     = ((cardAngle + rotation) % 360 + 360) % 360;
+        const normalised = facing > 180 ? 360 - facing : facing;
+        card.style.opacity = Math.max(0.28, 1 - normalised / 180);
+      });
     }
-    rotor.style.transform = `rotateY(${rotation}deg)`;
-
-    // Fade cards by their facing angle
-    cards.forEach((card, i) => {
-      const cardAngle    = i * angleStep;
-      const facing       = ((cardAngle + rotation) % 360 + 360) % 360;
-      const normalised   = facing > 180 ? 360 - facing : facing;
-      card.style.opacity = Math.max(0.28, 1 - normalised / 180);
-    });
-
     rafId = requestAnimationFrame(tick);
   }
   rafId = requestAnimationFrame(tick);
